@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>PixelGlyph — Local Browser ASCII Video &amp; Image Studio</title>
+  <meta
+    name="description"
+    content="Convert your own videos and images into 3-color or 24-bit noisy ASCII art right in your browser. 100% client-side processing — your media never leaves your computer."
+  >
+  <meta property="og:title" content="PixelGlyph — Local Browser ASCII Video &amp; Image Studio">
+  <meta property="og:description" content="Convert your own videos and images into 3-color or 24-bit noisy ASCII art right in your browser. 100% client-side processing on your computer.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="/preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="/preview.png">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <span class="brand-badge" aria-hidden="true">.#%@$</span>
+      <div>
+        <h1 class="brand-title">PixelGlyph Studio</h1>
+        <span class="privacy-note">100% Local Processing &bull; Media stays on your device</span>
+      </div>
+    </div>
+
+    <div class="video-picker-bar">
+      <input
+        type="file"
+        id="media-file-input"
+        name="media_files"
+        class="visually-hidden"
+        accept="video/*,image/*,.mp4,.webm,.mov,.m4v,.png,.jpg,.jpeg,.webp,.gif"
+        multiple
+      >
+      <label for="media-file-input" class="upload-label btn-primary">
+        + Upload Video / Image
+      </label>
+
+      <button type="button" id="btn-webcam" aria-pressed="false" title="Toggle live local webcam ASCII feed">
+        Webcam
+      </button>
+
+      <label for="video-select" class="picker-inline-label">Source:</label>
+      <select id="video-select" name="active_source"></select>
+
+      <span id="meta-pill" class="stats-pill">Initializing...</span>
+      <span id="perf-pill" class="stats-pill">-- ms</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- LEFT: Live Full-Video ASCII Cinema Stage -->
+    <section class="player-column" aria-label="ASCII Media Stage">
+      <div class="canvas-stage" id="canvas-stage">
+        <canvas id="ascii-canvas" width="1920" height="1080"></canvas>
+        <div class="stage-overlay-badge" id="stage-badge" hidden>ORIGINAL SOURCE</div>
+        <div class="stage-drop-hint" id="drop-overlay" hidden>
+          <div class="drop-card">
+            <span class="drop-icon" aria-hidden="true">.#%@$</span>
+            <strong>Drop Video or Image to Load Locally</strong>
+            <span>Processed 100% on your computer &mdash; nothing is uploaded to any server</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="transport-bar">
+        <div class="timeline-row">
+          <span class="timecode" id="time-current">00:00.0 / #0</span>
+          <label for="timeline-slider" class="visually-hidden">Media timeline frame scrubber</label>
+          <input
+            type="range"
+            id="timeline-slider"
+            name="timeline_frame"
+            min="0"
+            max="299"
+            step="1"
+            value="0"
+          >
+          <span class="timecode right" id="time-total">00:10.0</span>
+        </div>
+
+        <div class="transport-controls">
+          <div class="btn-row">
+            <button type="button" id="btn-play" class="btn-primary play-btn">
+              &#9654; Play
+            </button>
+            <button type="button" id="btn-prev" class="btn-dark" title="Previous frame (Left Arrow)">
+              &#9664;&#124;
+            </button>
+            <button type="button" id="btn-next" class="btn-dark" title="Next frame (Right Arrow)">
+              &#124;&#9654;
+            </button>
+            <label for="speed-select" class="transport-label">Speed</label>
+            <select id="speed-select" name="playback_speed" class="btn-dark compact-select">
+              <option value="0.5">0.5x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2.0x</option>
+            </select>
+            <button type="button" id="btn-loop" class="btn-dark" aria-pressed="true" title="Loop playback">
+              Loop: On
+            </button>
+            <button type="button" id="btn-audio" class="btn-dark" aria-pressed="false" title="Toggle source video audio during live playback" hidden>
+              Audio: Muted
+            </button>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" id="btn-compare" class="btn-dark" aria-pressed="false" title="Toggle original vs ASCII (O)">
+              Compare Original
+            </button>
+            <button type="button" id="btn-snapshot" class="btn-dark" title="Download current ASCII frame as PNG">
+              Save PNG
+            </button>
+            <button type="button" id="btn-fullscreen" class="btn-dark" title="Fullscreen ASCII player (F)">
+              Fullscreen
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Real-Time 3-Color Palette, Density & Local Export Controls -->
+    <aside class="sidebar" aria-label="Live Color and ASCII Tuning">
+      <!-- 0. Quick Local Upload Drop Card -->
+      <section class="card upload-card" id="sidebar-dropzone">
+        <div class="card-header">
+          <h2 class="card-title">Your Media (Local Device)</h2>
+          <span class="local-chip">Zero Upload</span>
+        </div>
+        <p class="helper-copy">
+          Drag &amp; drop any <strong>.mp4 / .webm / .mov</strong> video or <strong>.png / .jpg / .webp</strong> image anywhere on the page, or click <strong>+ Upload Video / Image</strong> above.
+        </p>
+      </section>
+
+      <!-- 1. Color Mode, Palette Presets & 3-Color Pickers -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Color Mode (#000000 Canvas)</h2>
+        </div>
+
+        <div class="mode-tabs" role="group" aria-label="ASCII Color Mode">
+          <button type="button" class="preset-btn mode-btn" data-mode="palette" aria-pressed="true">
+            3-Color
+          </button>
+          <button type="button" class="preset-btn mode-btn" data-mode="full" aria-pressed="false">
+            Full Video
+          </button>
+          <button type="button" class="preset-btn mode-btn" data-mode="hybrid" aria-pressed="false" title="Full video RGB colors + Accent Pop on highlights &amp; sparks">
+            Hybrid
+          </button>
+        </div>
+
+        <div class="slider-field" id="saturation-wrap" hidden>
+          <div class="slider-label-row">
+            <label for="sl-saturation">Video Color Saturation</label>
+            <span class="slider-val" id="val-saturation">1.30x</span>
+          </div>
+          <input type="range" id="sl-saturation" name="saturation" min="0" max="2.5" step="0.05" value="1.30">
+        </div>
+
+        <div class="preset-grid" id="preset-grid"></div>
+
+        <div class="color-row" id="row-shadow">
+          <label class="color-label" for="pick-shadow">
+            Shadow / Low-Tone
+            <span class="color-sub">Dim texture &amp; dark detail</span>
+          </label>
+          <input type="color" id="pick-shadow" name="shadow_picker" value="#5a5a5a">
+          <label for="hex-shadow" class="visually-hidden">Shadow hex color</label>
+          <input
+            type="text"
+            id="hex-shadow"
+            name="shadow_hex"
+            class="hex-input"
+            value="#5A5A5A"
+            pattern="^#?[0-9A-Fa-f]{6}$"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+          >
+        </div>
+
+        <div class="color-row" id="row-primary">
+          <label class="color-label" for="pick-primary">
+            Primary Structure
+            <span class="color-sub">Core subject shapes &amp; edges</span>
+          </label>
+          <input type="color" id="pick-primary" name="primary_picker" value="#ebebeb">
+          <label for="hex-primary" class="visually-hidden">Primary hex color</label>
+          <input
+            type="text"
+            id="hex-primary"
+            name="primary_hex"
+            class="hex-input"
+            value="#EBEBEB"
+            pattern="^#?[0-9A-Fa-f]{6}$"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+          >
+        </div>
+
+        <div class="color-row" id="row-accent">
+          <label class="color-label" for="pick-accent">
+            Accent Pop
+            <span class="color-sub">Highlights &amp; mid-tone sparks</span>
+          </label>
+          <input type="color" id="pick-accent" name="accent_picker" value="#39ff14">
+          <label for="hex-accent" class="visually-hidden">Accent hex color</label>
+          <input
+            type="text"
+            id="hex-accent"
+            name="accent_hex"
+            class="hex-input"
+            value="#39FF14"
+            pattern="^#?[0-9A-Fa-f]{6}$"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+          >
+        </div>
+      </section>
+
+      <!-- 2. Custom Frame Characters & Click-on-Frame Text Overlays -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Frame Characters &amp; Text</h2>
+        </div>
+
+        <div class="char-mode-tabs" role="group" aria-label="Character Fill Mode">
+          <button type="button" class="preset-btn char-mode-btn" data-cmode="ramp" aria-pressed="true">
+            Density Ramp
+          </button>
+          <button type="button" class="preset-btn char-mode-btn" data-cmode="word" aria-pressed="false">
+            Word / Phrase Fill
+          </button>
+        </div>
+
+        <div class="chip-wrap" id="char-preset-chips"></div>
+
+        <div class="stacked-field">
+          <label for="char-set-input" id="char-input-label" class="field-sublabel">
+            Characters (sparse &rarr; dense)
+          </label>
+          <input
+            type="text"
+            id="char-set-input"
+            name="custom_chars"
+            class="text-input mono-input"
+            value=" .:-=+*xX08#%@$"
+            placeholder="e.g.  .:-=+*xX08#%@$ or 01"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+          >
+        </div>
+
+        <hr class="section-divider">
+
+        <div class="card-header">
+          <span class="subsection-title">Type Text Inside Frame</span>
+          <div class="inline-actions">
+            <button type="button" id="btn-place-canvas" class="mini-chip" aria-pressed="false" title="Click or drag anywhere on the video frame to place/move text">
+              Click Frame
+            </button>
+            <button type="button" id="btn-add-overlay" class="mini-chip btn-primary">
+              + Add Text
+            </button>
+          </div>
+        </div>
+
+        <div class="overlay-list" id="overlay-list"></div>
+
+        <div id="overlay-editor" class="overlay-editor" hidden>
+          <label for="ov-text" class="field-sublabel split-label">
+            <span>Text / Multi-line ASCII</span>
+            <span id="ov-pos-readout" class="mono-readout">50%, 88%</span>
+          </label>
+          <textarea id="ov-text" name="overlay_text" class="mono-area" rows="2" placeholder="Type text to stamp in frame..."></textarea>
+
+          <div class="overlay-options-grid">
+            <label for="ov-color-source" class="visually-hidden">Overlay text color mode</label>
+            <select id="ov-color-source" name="overlay_color_source">
+              <option value="accent">Accent Pop Color</option>
+              <option value="primary">Primary Color</option>
+              <option value="video">Live Video Color</option>
+              <option value="custom">Custom Hex Color</option>
+              <option value="shadow">Shadow Color</option>
+            </select>
+
+            <label for="ov-custom-hex" class="visually-hidden">Custom overlay text color</label>
+            <input type="color" id="ov-custom-hex" name="overlay_custom_hex" value="#ffffff" hidden>
+
+            <label for="ov-align" class="visually-hidden">Overlay text alignment</label>
+            <select id="ov-align" name="overlay_align">
+              <option value="center">Center</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </div>
+
+          <div class="overlay-box-row">
+            <div class="checkbox-inline">
+              <input type="checkbox" id="ov-bg-box" name="overlay_bg_box" checked>
+              <label for="ov-bg-box">Black #000000 backdrop</label>
+            </div>
+            <span class="drag-hint">Drag on stage to move</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Grid Density & Brightness Cutoffs -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Density &amp; Color Thresholds</h2>
+          <button type="button" id="btn-reset" class="mini-chip">Reset</button>
+        </div>
+
+        <div class="slider-field">
+          <div class="slider-label-row">
+            <label for="sl-cols">ASCII Columns</label>
+            <span class="slider-val" id="val-cols">160 cols</span>
+          </div>
+          <input type="range" id="sl-cols" name="cols" min="60" max="320" step="4" value="160">
+        </div>
+
+        <div class="slider-field">
+          <div class="slider-label-row">
+            <label for="sl-black">Deep Black Cutoff (&lt; pure #000000)</label>
+            <span class="slider-val" id="val-black">12</span>
+          </div>
+          <input type="range" id="sl-black" name="black_threshold" min="0" max="80" step="1" value="12">
+        </div>
+
+        <div class="slider-field" id="wrap-sl-primary">
+          <div class="slider-label-row">
+            <label for="sl-primary">Primary Structure Cutoff</label>
+            <span class="slider-val" id="val-primary">88</span>
+          </div>
+          <input type="range" id="sl-primary" name="primary_threshold" min="20" max="200" step="1" value="88">
+        </div>
+
+        <div class="slider-field" id="wrap-sl-accent">
+          <div class="slider-label-row">
+            <label for="sl-accent">Accent Highlight Cutoff</label>
+            <span class="slider-val" id="val-accent">212</span>
+          </div>
+          <input type="range" id="sl-accent" name="accent_threshold" min="100" max="254" step="1" value="212">
+        </div>
+      </section>
+
+      <!-- 4. Analog CRT Shimmer & Tone -->
+      <section class="card">
+        <h2 class="card-title">Analog Noise &amp; Tone</h2>
+
+        <div class="slider-field">
+          <div class="slider-label-row">
+            <label for="sl-noise">CRT Shimmer / Micro-Jitter</label>
+            <span class="slider-val" id="val-noise">0.75 (&plusmn;12)</span>
+          </div>
+          <input type="range" id="sl-noise" name="noise" min="0" max="1" step="0.05" value="0.75">
+        </div>
+
+        <div class="slider-field">
+          <div class="slider-label-row">
+            <label for="sl-spark">Mid-Tone Accent Spark Rate</label>
+            <span class="slider-val" id="val-spark">1.5%</span>
+          </div>
+          <input type="range" id="sl-spark" name="spark_rate" min="0" max="0.08" step="0.002" value="0.015">
+        </div>
+
+        <div class="slider-field">
+          <div class="slider-label-row">
+            <label for="sl-contrast">Contrast</label>
+            <span class="slider-val" id="val-contrast">1.15x</span>
+          </div>
+          <input type="range" id="sl-contrast" name="contrast" min="0.6" max="2.2" step="0.05" value="1.15">
+        </div>
+
+        <div class="slider-field">
+          <div class="slider-label-row">
+            <label for="sl-gamma">Gamma (&lt;1 lifts mid-tones)</label>
+            <span class="slider-val" id="val-gamma">0.95</span>
+          </div>
+          <input type="range" id="sl-gamma" name="gamma" min="0.5" max="1.6" step="0.05" value="0.95">
+        </div>
+
+        <div class="slider-field">
+          <div class="slider-label-row">
+            <label for="sl-edge">Edge Sharpening</label>
+            <span class="slider-val" id="val-edge">0.30</span>
+          </div>
+          <input type="range" id="sl-edge" name="edge_boost" min="0" max="1.2" step="0.05" value="0.30">
+        </div>
+      </section>
+
+      <!-- 5. Local Device Export (H.264 MP4 + PNG + Python CLI Command) -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Export Locally (MP4 &amp; PNG)</h2>
+        </div>
+
+        <div class="stacked-field">
+          <label for="export-filename" class="field-sublabel">Output Filename</label>
+          <div class="export-filename-row">
+            <input
+              type="text"
+              id="export-filename"
+              name="export_filename"
+              class="text-input"
+              value="cyber_noir_demo_ascii.mp4"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+            >
+            <label for="export-fps" class="visually-hidden">Export frame rate</label>
+            <select id="export-fps" name="export_fps" title="Target output frame rate">
+              <option value="24">24 fps</option>
+              <option value="30" selected>30 fps</option>
+              <option value="60">60 fps</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="export-actions-row">
+          <button type="button" id="btn-export" class="btn-primary">Export MP4</button>
+          <button type="button" id="btn-export-png">Download PNG</button>
+        </div>
+
+        <div class="progress-wrap" id="export-box" hidden>
+          <div class="progress-header">
+            <span id="export-msg">Encoding locally...</span>
+            <button type="button" id="btn-cancel-export" class="mini-chip">Cancel</button>
+          </div>
+          <progress id="export-bar" aria-labelledby="export-msg" max="100" value="0"></progress>
+          <span id="export-detail" class="mono-readout muted-text"></span>
+        </div>
+
+        <div class="toast" id="status-toast" role="status" aria-live="polite"></div>
+
+        <div class="card-header">
+          <span class="field-sublabel">Equivalent Python CLI Command</span>
+          <button type="button" id="btn-copy-cli" class="mini-chip">Copy</button>
+        </div>
+        <pre class="cli-box" id="cli-preview"></pre>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

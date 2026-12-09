@@ -1,0 +1,15 @@
+# Node / Vite / Vercel
+node_modules/
+dist/
+.vercel/
+*.local
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
