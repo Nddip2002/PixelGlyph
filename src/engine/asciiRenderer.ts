@@ -773,6 +773,7 @@ export class AsciiFrameRenderer {
     if (targetCanvas.width !== g.canvas_w || targetCanvas.height !== g.canvas_h) {
       targetCanvas.width = g.canvas_w;
       targetCanvas.height = g.canvas_h;
+      targetCanvas.style.aspectRatio = `${g.canvas_w} / ${g.canvas_h}`;
     }
     const targetCtx = targetCanvas.getContext('2d', { alpha: false });
     if (!targetCtx) return 0;
